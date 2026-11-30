@@ -184,6 +184,67 @@ func TestOnlyInclude(t *testing.T) {
 	}
 }
 
+func TestWikitableAttributes(t *testing.T) {
+	src := `{| class="wikitable sortable" style="text-align: center;" border=1
+|+ style="caption-side: bottom" | Prints
+|-
+! #
+! style="white-space: nowrap" | Date !! Name
+|- style="background-color: #f8ecd4"
+| colspan="1" | 1
+| style="text-align: right; background: url(https://evil.test/x); color: #1c1915" | 01/27/2026
+| style="content: a|b" | [[Tools|kept]]
+|}
+{| border="0"
+| no extra grid
+|}
+{| class="wikitable" onclick="alert(1)" style="width: expression(alert(1)); background-color: #fffdf8"
+| safe
+|}
+<table class="wikitable" style="width: 50%" onclick="alert(1)"><tr><td colspan="2" style="background-color: #eee; width: expression(alert(1))">Hi</td></tr></table>
+<table border="1"><tr><td style="color: #8d2e2e">Cell</td></tr></table>`
+	res := Parse(src, Options{PageTitle: "Journal", Exists: existsSet("Tools")})
+	html := res.HTML
+	for _, want := range []string{
+		`class="wikiwright-table-scroll"`,
+		`class="wikitable sortable wikiwright-bordered"`,
+		`style="text-align: center"`,
+		`border="1"`,
+		`<caption style="caption-side: bottom">Prints</caption>`,
+		`<th style="white-space: nowrap">Date</th>`,
+		`<th>Name</th>`,
+		`<tr style="background-color: #f8ecd4">`,
+		`style="text-align: right; color: #1c1915"`,
+		`title="Tools"`,
+		`>kept</a>`,
+		`style="background-color: #fffdf8"`,
+		`<td style="background-color: #eee" colspan="2">Hi</td>`,
+		`<table class="wikiwright-bordered" border="1">`,
+		`style="color: #8d2e2e"`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Fatalf("missing %q\n%s", want, html)
+		}
+	}
+	for _, banned := range []string{
+		"onclick", "expression", "evil.test", "url(", "javascript", "alert",
+	} {
+		if strings.Contains(html, banned) {
+			t.Fatalf("unsafe %q leaked\n%s", banned, html)
+		}
+	}
+	if strings.Contains(html, `border="0"`) && strings.Contains(html, `wikiwright-bordered" border="0"`) {
+		t.Fatalf("border 0 was classed as a grid\n%s", html)
+	}
+	if !strings.Contains(html, `>no extra grid</td>`) {
+		t.Fatalf("plain cell\n%s", html)
+	}
+	// The quoted pipe stays inside the attribute and does not become cell text.
+	if strings.Contains(html, "a|b") || strings.Contains(html, "content:") {
+		t.Fatalf("quoted pipe leaked\n%s", html)
+	}
+}
+
 func TestWikitableBookmarks(t *testing.T) {
 	src := `{|
 ! command

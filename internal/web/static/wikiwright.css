@@ -22,6 +22,9 @@
   --bad-bg: #f8e4e0;
   --bad-line: #e0aaa2;
   --ok-bg: #e5f0ea;
+  --grid: #9c8b74;
+  --grid-head: #f0e4d0;
+  --grid-bg: #fffdf8;
   --sans: "Avenir Next", "Segoe UI", sans-serif;
   --serif: "Iowan Old Style", Palatino, "Palatino Linotype", Georgia, serif;
   --mono: ui-monospace, "Cascadia Code", "Source Code Pro", monospace;
@@ -255,7 +258,8 @@ body.wikiwright-skin {
 .wikiwright-tools,
 .wikiwright-article {
   width: 100%;
-  max-width: 46rem;
+  /* Wide screens give tables the column. Prose stays at 40rem, below. */
+  max-width: 80rem;
 }
 
 .wikiwright-tools {
@@ -291,6 +295,8 @@ body.wikiwright-skin {
   border-radius: 0.9rem;
   padding: 1.35rem 1.5rem 1.6rem;
   box-shadow: 0 1px 0 rgba(28, 25, 21, 0.03);
+  min-width: 0;
+  overflow-x: auto;
 }
 
 .wikiwright-sitesub {
@@ -316,6 +322,28 @@ body.wikiwright-skin {
   font-family: var(--serif);
   font-size: 1.12rem;
   line-height: 1.6;
+  min-width: 0;
+}
+.wikiwright-body > p,
+.wikiwright-body > ul,
+.wikiwright-body > ol,
+.wikiwright-body > dl,
+.wikiwright-body > blockquote,
+.wikiwright-body > h2,
+.wikiwright-body > h3,
+.wikiwright-body > h4,
+.wikiwright-body > h5,
+.wikiwright-body > h6,
+.mw-parser-output > p,
+.mw-parser-output > ul,
+.mw-parser-output > ol,
+.mw-parser-output > dl,
+.mw-parser-output > blockquote,
+.mw-parser-output > h2,
+.mw-parser-output > h3,
+.mw-parser-output > h4,
+.mw-parser-output > h5,
+.mw-parser-output > h6 {
   max-width: 40rem;
 }
 .wikiwright-body a { color: var(--teal); }
@@ -362,6 +390,7 @@ body.wikiwright-skin {
 }
 .wikiwright-body pre {
   overflow: auto;
+  max-width: 100%;
   padding: 0.75rem 0.9rem;
   background: var(--paper);
   border-radius: 0.45rem;
@@ -428,7 +457,6 @@ body.wikiwright-skin {
 .wikiwright-video iframe { border: 0; background: #111; max-width: 100%; }
 .wikiwright-video.center { text-align: center; }
 
-table.wikitable,
 table.wikiwright-history,
 table.diff {
   border-collapse: collapse;
@@ -437,8 +465,6 @@ table.diff {
   font-size: 0.92rem;
   margin: 0.8rem 0 1rem;
 }
-table.wikitable th,
-table.wikitable td,
 table.wikiwright-history th,
 table.wikiwright-history td,
 table.diff td {
@@ -446,8 +472,49 @@ table.diff td {
   padding: 0.4rem 0.55rem;
   vertical-align: top;
 }
-table.wikitable th,
 table.wikiwright-history th { background: var(--paper); text-align: left; }
+
+/* Wikitable grid. Original rules, not copied from a MediaWiki skin. */
+.wikiwright-table-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 0.8rem 0 1rem;
+}
+.wikiwright-table-scroll > table { margin: 0; }
+table.wikitable,
+table.wikiwright-bordered {
+  border-collapse: collapse;
+  background: var(--grid-bg);
+  font-family: var(--sans);
+  font-size: 0.92rem;
+  line-height: 1.35;
+  margin: 0.8rem 0 1rem;
+}
+.wikiwright-table-scroll > table.wikitable,
+.wikiwright-table-scroll > table.wikiwright-bordered { margin: 0; }
+table.wikitable th,
+table.wikitable td,
+table.wikiwright-bordered th,
+table.wikiwright-bordered td {
+  border: 1px solid var(--grid);
+  padding: 0.35rem 0.5rem;
+  vertical-align: top;
+}
+table.wikitable th,
+table.wikiwright-bordered th {
+  background: var(--grid-head);
+  font-weight: 700;
+  text-align: left;
+}
+table.wikitable caption,
+table.wikiwright-bordered caption {
+  caption-side: top;
+  text-align: left;
+  font-family: var(--sans);
+  font-weight: 650;
+  padding: 0.15rem 0 0.4rem;
+}
 .diff-deletedline { background: #f8e4e0; }
 .diff-addedline { background: #e5f0ea; }
 .diff-marker { width: 1.2rem; color: var(--muted); text-align: center; }

@@ -629,20 +629,30 @@ func itemTag(c byte) string {
 }
 
 type cell struct {
-	header         bool
-	text           string
-	colspan, rspan int
+	header bool
+	text   string
+	attrs  string
+}
+
+type tableRow struct {
+	attrs string
+	cells []cell
 }
 
 func (p *parser) renderTable(lines []string, i int) (string, int) {
-	var rows [][]cell
-	var cur []cell
-	caption := ""
+	opener := strings.TrimSpace(lines[i])
+	tableAttrs := ""
+	if strings.HasPrefix(opener, "{|") {
+		tableAttrs = strings.TrimSpace(opener[2:])
+	}
+	var rows []tableRow
+	var cur tableRow
+	caption, captionAttrs := "", ""
 	flush := func() {
-		if len(cur) > 0 {
+		if len(cur.cells) > 0 {
 			rows = append(rows, cur)
-			cur = nil
 		}
+		cur = tableRow{}
 	}
 	i++ // skip {|
 	for i < len(lines) {
@@ -654,12 +664,20 @@ func (p *parser) renderTable(lines []string, i int) (string, int) {
 			break
 		}
 		if strings.HasPrefix(trim, "|+") {
-			caption = strings.TrimSpace(trim[2:])
+			rest := strings.TrimSpace(trim[2:])
+			if idx := attrSplit(rest); idx >= 0 {
+				captionAttrs = rest[:idx]
+				caption = rest[idx+1:]
+			} else {
+				captionAttrs = ""
+				caption = rest
+			}
 			i++
 			continue
 		}
 		if strings.HasPrefix(trim, "|-") {
 			flush()
+			cur.attrs = strings.TrimSpace(trim[2:])
 			i++
 			continue
 		}
@@ -676,63 +694,72 @@ func (p *parser) renderTable(lines []string, i int) (string, int) {
 				parts = hp
 			}
 			for _, part := range parts {
-				cur = append(cur, parseCell(part, header))
+				cur.cells = append(cur.cells, parseCell(part, header))
 			}
 			i++
 			continue
 		}
-		if len(cur) > 0 {
-			cur[len(cur)-1].text += "\n" + line
+		if len(cur.cells) > 0 {
+			cur.cells[len(cur.cells)-1].text += "\n" + line
 		}
 		i++
 	}
 	var b strings.Builder
-	b.WriteString("<table>\n")
+	b.WriteString(`<div class="wikiwright-table-scroll"><table`)
+	b.WriteString(safeHTMLAttrs(tableAttrs, "table"))
+	b.WriteString(">\n")
 	if strings.TrimSpace(caption) != "" {
-		b.WriteString("<caption>")
-		b.WriteString(p.inline(caption))
+		b.WriteString("<caption")
+		b.WriteString(safeHTMLAttrs(captionAttrs, "caption"))
+		b.WriteString(">")
+		b.WriteString(p.inline(strings.TrimSpace(caption)))
 		b.WriteString("</caption>\n")
 	}
 	b.WriteString("<tbody>\n")
 	for _, row := range rows {
-		b.WriteString("<tr>\n")
-		for _, c := range row {
+		b.WriteString("<tr")
+		b.WriteString(safeHTMLAttrs(row.attrs, "tr"))
+		b.WriteString(">\n")
+		for _, c := range row.cells {
 			tag := "td"
 			if c.header {
 				tag = "th"
 			}
 			b.WriteString("<" + tag)
-			if c.colspan > 1 {
-				b.WriteString(` colspan="` + strconv.Itoa(c.colspan) + `"`)
-			}
-			if c.rspan > 1 {
-				b.WriteString(` rowspan="` + strconv.Itoa(c.rspan) + `"`)
-			}
+			b.WriteString(safeHTMLAttrs(c.attrs, tag))
 			b.WriteString(">")
 			b.WriteString(p.inline(strings.TrimSpace(c.text)))
 			b.WriteString("</" + tag + ">\n")
 		}
 		b.WriteString("</tr>\n")
 	}
-	b.WriteString("</tbody></table>\n")
+	b.WriteString("</tbody></table></div>\n")
 	return b.String(), i
 }
 
 func parseCell(s string, header bool) cell {
 	c := cell{header: header, text: s}
 	if idx := attrSplit(s); idx >= 0 {
-		attr := s[:idx]
+		c.attrs = s[:idx]
 		c.text = s[idx+1:]
-		c.colspan = attrInt(attr, "colspan")
-		c.rspan = attrInt(attr, "rowspan")
 	}
 	return c
 }
 
 func attrSplit(s string) int {
 	brace, link := 0, 0
+	var quote byte
 	for i := 0; i < len(s); i++ {
-		switch s[i] {
+		c := s[i]
+		if quote != 0 {
+			if c == quote {
+				quote = 0
+			}
+			continue
+		}
+		switch c {
+		case '"', '\'':
+			quote = c
 		case '{':
 			brace++
 		case '}':
@@ -752,16 +779,6 @@ func attrSplit(s string) int {
 		}
 	}
 	return -1
-}
-
-func attrInt(attr, name string) int {
-	re := regexp.MustCompile(`(?i)\b` + name + `\s*=\s*"?(\d+)`)
-	m := re.FindStringSubmatch(attr)
-	if m == nil {
-		return 0
-	}
-	n, _ := strconv.Atoi(m[1])
-	return n
 }
 
 func (p *parser) inline(s string) string {
@@ -1437,16 +1454,19 @@ func (p *parser) parseAngle(s string, i int) (string, int, bool) {
 	if closing {
 		return "</" + lname + ">", next, true
 	}
-	extra := ""
-	if lname == "td" || lname == "th" {
-		if n := attrInt(attrs, "colspan"); n > 1 {
-			extra += ` colspan="` + strconv.Itoa(n) + `"`
-		}
-		if n := attrInt(attrs, "rowspan"); n > 1 {
-			extra += ` rowspan="` + strconv.Itoa(n) + `"`
-		}
+	if tableElement(lname) {
+		return "<" + lname + safeHTMLAttrs(attrs, lname) + ">", next, true
 	}
-	return "<" + lname + extra + ">", next, true
+	return "<" + lname + ">", next, true
+}
+
+func tableElement(name string) bool {
+	switch name {
+	case "table", "thead", "tbody", "tr", "th", "td", "caption":
+		return true
+	default:
+		return false
+	}
 }
 
 func (p *parser) renderEmbedTag(tag, attrs, inner string) string {
