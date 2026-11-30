@@ -77,7 +77,18 @@ func TestShellSidebarIsFlushLeft(t *testing.T) {
 		}
 	}
 	if !strings.Contains(css, "max-width: 46rem") {
-		t.Fatal("content column has no reading width")
+		t.Fatal("edit forms have no reading width")
+	}
+	if !strings.Contains(css, ".mw-parser-output > p") || !strings.Contains(css, "max-width: 40rem") {
+		t.Fatal("prose has no reading width")
+	}
+	article := cssRule(t, css, ".wikiwright-article")
+	if !strings.Contains(article, "max-width: 80rem") || !strings.Contains(article, "width: 100%") {
+		t.Fatalf("content column did not widen: %s", article)
+	}
+	body := cssRule(t, css, ".wikiwright-body")
+	if strings.Contains(body, "max-width") {
+		t.Fatalf("article body still caps tables: %s", body)
 	}
 	logo := cssRule(t, css, ".wikiwright-logo-link")
 	if !strings.Contains(logo, "justify-content: center") || !strings.Contains(logo, "margin: 0;") {
@@ -132,6 +143,59 @@ func cssRule(t *testing.T, css, selector string) string {
 		t.Fatal("unclosed rule")
 	}
 	return rest[:j]
+}
+
+func TestRenderedWikitable(t *testing.T) {
+	dir := t.TempDir()
+	srv, err := Open(&config.File{
+		Wikis: []config.Wiki{{
+			ID: "rv", Name: "Harbor Atlas", PathPrefix: "/w", Access: "public",
+			MainPage: "Main Page", SQLite: filepath.Join(dir, "rv.db"), Files: filepath.Join(dir, "files"),
+			ProjectNS: "Harbor Atlas",
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer srv.Close()
+	site := srv.Sites[0]
+	id, err := site.Store.UpsertPage(0, "Print Journal", "Print_Journal")
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := "{| class=\"wikitable sortable\" style=\"text-align: left\"\n! Date !! Note\n|-\n| 02/01/2026\n| style=\"white-space: nowrap\" | Second try\n|}\n"
+	if _, err := site.Store.AddRevision(id, "Ada", "log", src, time.Now(), false, 0, 0); err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(srv)
+	defer ts.Close()
+	body := readAll(t, get(t, ts.Client(), ts.URL+"/w/index.php?title=Print_Journal"))
+	for _, want := range []string{
+		`class="wikiwright-table-scroll"`,
+		`class="wikitable sortable"`,
+		`style="text-align: left"`,
+		`<th>Date</th>`,
+		`style="white-space: nowrap"`,
+		"Second try",
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("missing %q", want)
+		}
+	}
+	css := readAll(t, get(t, ts.Client(), ts.URL+"/static/wikiwright.css?v="+staticVersion))
+	for _, want := range []string{
+		"--grid:",
+		"border: 1px solid var(--grid)",
+		"font-weight: 700",
+		"background: var(--grid-head)",
+		".wikiwright-table-scroll",
+		"overflow-x: auto",
+		"max-width: 80rem",
+	} {
+		if !strings.Contains(css, want) {
+			t.Fatalf("css missing %s", want)
+		}
+	}
 }
 
 func TestAboutWikiwright(t *testing.T) {
