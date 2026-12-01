@@ -50,6 +50,8 @@ A static Linux binary:
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags '-s -w' -o wikiwright ./cmd/wikiwright
 ```
 
+Pushing a tag that starts with `v` (for example `v1.1.0`) builds that binary for `linux/amd64` and `linux/arm64`, writes `SHA256SUMS`, and attaches the three files to the GitHub release. The notes are in [CHANGELOG.md](CHANGELOG.md).
+
 ## Run
 
 Start from [deploy/wikiwright.example.yaml](deploy/wikiwright.example.yaml).
