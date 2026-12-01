@@ -1,0 +1,122 @@
+name: release
+
+# A pushed v* tag publishes static Linux binaries on the GitHub release.
+# This workflow does not publish packages or container images.
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.x"
+      - run: go test ./...
+
+  binaries:
+    needs: test
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.x"
+      - name: Build static binary
+        env:
+          CGO_ENABLED: "0"
+          GOOS: linux
+          GOARCH: ${{ matrix.arch }}
+        run: |
+          set -eu
+          go build -ldflags '-s -w' -o "wikiwright-linux-${GOARCH}" ./cmd/wikiwright
+          file "wikiwright-linux-${GOARCH}"
+          file "wikiwright-linux-${GOARCH}" | grep -q 'statically linked'
+          file "wikiwright-linux-${GOARCH}" | grep -q 'stripped'
+          if [ "${GOARCH}" = "amd64" ]; then
+            got="$(./wikiwright-linux-amd64 version)"
+            echo "reported version: ${got}"
+            tag="${GITHUB_REF_NAME}"
+            case "${tag}" in
+              v[0-9]*.[0-9]*.[0-9]*)
+                plain="${tag#v}"
+                plain="${plain%%-*}"
+                if [ "${got}" != "wikiwright ${plain}" ]; then
+                  echo "binary reports ${got}, tag ${tag} expects wikiwright ${plain}" >&2
+                  exit 1
+                fi
+                ;;
+              *)
+                case "${got}" in
+                  "wikiwright "[0-9]*) ;;
+                  *) echo "version command failed: ${got}" >&2; exit 1 ;;
+                esac
+                ;;
+            esac
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wikiwright-linux-${{ matrix.arch }}
+          path: wikiwright-linux-${{ matrix.arch }}
+          if-no-files-found: error
+
+  publish:
+    needs: binaries
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: wikiwright-linux-*
+          merge-multiple: true
+          path: dist
+      - name: Write SHA256SUMS
+        run: |
+          set -eu
+          cd dist
+          test -f wikiwright-linux-amd64
+          test -f wikiwright-linux-arm64
+          sha256sum wikiwright-linux-amd64 wikiwright-linux-arm64 > SHA256SUMS
+          cat SHA256SUMS
+      - name: Attach assets to the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          tag="${GITHUB_REF_NAME}"
+          version="${tag#v}"
+          awk -v ver="${version}" '
+            $0 ~ "^## " ver "($| )" { found = 1; next }
+            found && /^## / { exit }
+            found && !started && $0 ~ /^[[:space:]]*$/ { next }
+            found { started = 1; print }
+          ' CHANGELOG.md > "${RUNNER_TEMP}/notes.md"
+          assets=(
+            dist/wikiwright-linux-amd64
+            dist/wikiwright-linux-arm64
+            dist/SHA256SUMS
+          )
+          if gh release view "${tag}" >/dev/null 2>&1; then
+            gh release upload "${tag}" "${assets[@]}" --clobber
+          elif grep -q '[^[:space:]]' "${RUNNER_TEMP}/notes.md"; then
+            gh release create "${tag}" "${assets[@]}" \
+              --title "${tag}" \
+              --notes-file "${RUNNER_TEMP}/notes.md"
+          else
+            gh release create "${tag}" "${assets[@]}" \
+              --title "${tag}" \
+              --generate-notes
+          fi

@@ -23,8 +23,9 @@ import (
 	"github.com/BlancoKat/wikiwright/internal/title"
 )
 
-// Version is the engine version reported on Special:Wikiwright.
-const Version = "1.0.0"
+// Version is the engine version reported by the CLI, the log line,
+// Special:Wikiwright, and the API generator string.
+const Version = "1.1.0"
 
 // Site is one wiki: its configuration and its database.
 type Site struct {
