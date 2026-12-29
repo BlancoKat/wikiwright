@@ -304,7 +304,23 @@ func (s *Server) directory(w http.ResponseWriter, r *http.Request, host string) 
 		}
 		b.WriteString(`</li>`)
 	}
-	b.WriteString("</ul></body></html>")
+	b.WriteString("</ul>")
+	if s.Cfg != nil && len(s.Cfg.OtherSites.Links) > 0 {
+		heading := strings.TrimSpace(s.Cfg.OtherSites.Heading)
+		if heading == "" {
+			heading = config.DefaultOtherSitesHeading
+		}
+		b.WriteString(`<h2>` + esc(heading) + `</h2><ul class="wikiwright-plain">`)
+		for _, link := range s.Cfg.OtherSites.Links {
+			b.WriteString(`<li><a href="` + esc(link.URL) + `">` + esc(link.Name) + `</a>`)
+			if note := strings.TrimSpace(link.Note); note != "" {
+				b.WriteString(` <span class="wikiwright-muted">` + esc(note) + `</span>`)
+			}
+			b.WriteString(`</li>`)
+		}
+		b.WriteString("</ul>")
+	}
+	b.WriteString("</body></html>")
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_, _ = w.Write([]byte(b.String()))
 }
