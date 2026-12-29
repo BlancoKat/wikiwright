@@ -17,6 +17,18 @@
 # accent is an optional #rrggbb default for the header, sidebar, and borders.
 # An administrator can override it for that wiki at Special:Appearance.
 # Omit it to use pine, #1b3832.
+#
+# other_sites is optional. When it has links, the directory page at /
+# lists them under a second heading. Omit the section, or leave links
+# empty, to keep that page wiki-only. heading defaults to
+# "Other sites on this server". Each url must be an absolute http or
+# https URL. note is optional.
+# other_sites:
+#   heading: Other sites on this server
+#   links:
+#     - name: Hobby Logbooks
+#       url: https://kats-server.tail6ce06b.ts.net:8444/
+#       note: optional short note
 
 listen: 127.0.0.1:43123
 cookie_secure: false

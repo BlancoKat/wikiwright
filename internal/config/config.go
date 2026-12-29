@@ -3,6 +3,7 @@ package config
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"strings"
 
@@ -18,7 +19,27 @@ type File struct {
 	// rotated later. Session tokens are random and stored server-side.
 	Secret string `yaml:"secret"`
 	Wikis  []Wiki `yaml:"wikis"`
+	// OtherSites lists extra links on the directory page. Empty or omitted
+	// leaves that page wiki-only.
+	OtherSites OtherSites `yaml:"other_sites"`
 }
+
+// OtherSites is an optional directory-page section for non-wiki links.
+type OtherSites struct {
+	// Heading is shown above the extra links. Empty uses the default.
+	Heading string      `yaml:"heading"`
+	Links   []OtherSite `yaml:"links"`
+}
+
+// OtherSite is one extra directory link.
+type OtherSite struct {
+	Name string `yaml:"name"`
+	URL  string `yaml:"url"`
+	Note string `yaml:"note"`
+}
+
+// DefaultOtherSitesHeading is used when other_sites.heading is empty.
+const DefaultOtherSitesHeading = "Other sites on this server"
 
 // Wiki is one site served by the process.
 type Wiki struct {
@@ -128,7 +149,35 @@ func Load(path string) (*File, error) {
 			w.Hosts[i] = strings.ToLower(strings.TrimSpace(h))
 		}
 	}
+	f.OtherSites.Heading = strings.TrimSpace(f.OtherSites.Heading)
+	for i := range f.OtherSites.Links {
+		link := &f.OtherSites.Links[i]
+		link.Name = strings.TrimSpace(link.Name)
+		link.URL = strings.TrimSpace(link.URL)
+		link.Note = strings.TrimSpace(link.Note)
+		if link.Name == "" {
+			return nil, fmt.Errorf("other_sites link %d is missing name", i)
+		}
+		if err := checkOtherSiteURL(link.URL); err != nil {
+			return nil, fmt.Errorf("other_sites link %d: %w", i, err)
+		}
+	}
 	return &f, nil
+}
+
+func checkOtherSiteURL(raw string) error {
+	if raw == "" {
+		return fmt.Errorf("url is required")
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return fmt.Errorf("url must be an absolute http or https URL")
+	}
+	scheme := strings.ToLower(u.Scheme)
+	if (scheme != "http" && scheme != "https") || u.Host == "" || !u.IsAbs() {
+		return fmt.Errorf("url must be an absolute http or https URL")
+	}
+	return nil
 }
 
 // ByID finds a wiki.

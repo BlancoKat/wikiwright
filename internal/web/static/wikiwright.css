@@ -646,7 +646,9 @@ textarea#wpTextbox1 {
   padding: 0 1.25rem 3rem;
   font-family: var(--sans);
 }
-.wikiwright-directory h1 { font-family: var(--serif); }
+.wikiwright-directory h1,
+.wikiwright-directory h2 { font-family: var(--serif); }
+.wikiwright-directory h2 { margin-top: 1.75rem; }
 
 .wikiwright-appearance fieldset {
   border: 0;

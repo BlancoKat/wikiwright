@@ -64,6 +64,17 @@ The example listens on `127.0.0.1:43123`. With `hosts` set, open the wiki throug
 
 A request to `/` with no matching prefix lists the wikis for that host.
 
+An optional `other_sites` section adds a second list on that directory page. Omit it, or leave `links` empty, and the page stays wiki-only. `heading` defaults to `Other sites on this server`. Each entry needs a `name` and an absolute `http` or `https` `url`. `note` is optional and is shown in muted text beside the link.
+
+```yaml
+other_sites:
+  heading: Other sites on this server
+  links:
+    - name: Hobby Logbooks
+      url: https://kats-server.tail6ce06b.ts.net:8444/
+      note: optional short note
+```
+
 ### Accounts
 
 Passwords come from `-password` or `WIKIWRIGHT_PASSWORD`. They are not written to the log.
